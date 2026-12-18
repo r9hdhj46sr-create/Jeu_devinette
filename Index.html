@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Devinette Israel" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <title>Jeu de Devinette d’Israel</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center;
+      background: var(--bg); color: var(--text); padding: 16px;
+    }
+    .app {
+      width: 100%; max-width: 420px; background: var(--card);
+      border-radius: 20px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,.35);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    p.sub { margin: 0 0 20px; color: var(--muted); font-size: .95rem; }
+    .btn {
+      width: 100%; padding: 13px 16px; border: 0; border-radius: 12px;
+      font-size: 1rem; font-weight: 600; cursor: pointer; margin-bottom: 10px;
+      background: var(--accent); color: #082f49;
+    }
+    .btn.secondary { background: #334155; color: var(--text); }
+    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .row .btn { margin-bottom: 0; padding: 10px 6px; font-size: .9rem; }
+    input[type="number"] {
+      width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #475569;
+      background: #0f172a; color: var(--text); font-size: 1.15rem; margin-bottom: 12px;
+    }
+    .status {
+      min-height: 76px; background: #0f172a; border-radius: 12px;
+      padding: 12px; margin-bottom: 14px; line-height: 1.45;
+    }
+    .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="menu-screen">
+      <h1>🎮 Jeu de Devinette d’Israel</h1>
+      <p class="sub">Trouve le nombre secret entre 1 et 100.</p>
+      <button class="btn" id="btn-play">Jouer</button>
+      <button class="btn secondary" id="btn-rules">Comment installer sur iPhone</button>
+      <p class="sub" id="install-hint" style="margin-top:12px; display:none;">
+        Dans Safari : <strong>Partager</strong> → <strong>Sur l'écran d'accueil</strong>.
+      </p>
+    </section>
+
+    <section id="game-screen" class="hidden">
+      <h1>🎯 En cours</h1>
+      <div class="row">
+        <button class="btn secondary diff" data-tries="15">Facile (15)</button>
+        <button class="btn diff" data-tries="10">Moyen (10)</button>
+        <button class="btn secondary diff" data-tries="5">Difficile (5)</button>
+      </div>
+      <div class="meta">
+        <span id="tries-left">Essais restants : 10</span>
+        <span id="attempt-count">Tentative : 0</span>
+      </div>
+      <input type="number" id="guess-input" min="1" max="100" placeholder="Entre un nombre (1-100)" />
+      <button class="btn" id="btn-guess">Valider</button>
+      <div class="status" id="status-box">Choisis une difficulté ou propose un nombre.</div>
+      <button class="btn secondary" id="btn-menu">Menu principal</button>
+    </section>
+  </main>
+
+  <script>
+    const menuScreen = document.getElementById("menu-screen");
+    const gameScreen = document.getElementById("game-screen");
+    const statusBox = document.getElementById("status-box");
+    const triesLeftEl = document.getElementById("tries-left");
+    const attemptCountEl = document.getElementById("attempt-count");
+    const guessInput = document.getElementById("guess-input");
+
+    let secret = 0, maxTries = 10, tries = 0, finished = false;
+
+    function startGame(limit = maxTries) {
+      maxTries = limit;
+      secret = Math.floor(Math.random() * 100) + 1;
+      tries = 0;
+      finished = false;
+      guessInput.value = "";
+      statusBox.textContent = "Je pense à un nombre entre 1 et 100...";
+      updateMeta();
+      document.querySelectorAll(".diff").forEach(btn => {
+        btn.classList.toggle("secondary", Number(btn.dataset.tries) !== maxTries);
+      });
+    }
+
+    function updateMeta() {
+      triesLeftEl.textContent = `Essais restants : ${Math.max(0, maxTries - tries)}`;
+      attemptCountEl.textContent = `Tentative : ${tries}`;
+    }
+
+    function submitGuess() {
+      if (finished) return startGame(maxTries);
+      const guess = Number(guessInput.value);
+      if (!Number.isInteger(guess) || guess < 1 || guess > 100) {
+        statusBox.textContent = "⚠️ Entre un nombre entier entre 1 et 100.";
+        return;
+      }
+      tries += 1;
+      if (guess === secret) {
+        statusBox.textContent = `🎉 Bravo ! Trouvé en ${tries} essais. Clique sur Valider pour rejouer.`;
+        finished = true;
+        updateMeta();
+        return;
+      }
+      const dir = guess < secret ? "📉 Trop bas !" : "📈 Trop haut !";
+      const diff = Math.abs(guess - secret);
+      const heat = diff <= 3 ? " 🔥 Ultra chaud !" : diff <= 10 ? " 🙂 Tu chauffes !" : "";
+      if (tries >= maxTries) {
+        statusBox.textContent = `💀 Perdu ! Le nombre était ${secret}. Clique sur Valider pour rejouer.`;
+        finished = true;
+      } else {
+        statusBox.textContent = `${dir}${heat}`;
+      }
+      updateMeta();
+      guessInput.value = "";
+      guessInput.focus();
+    }
+
+    document.getElementById("btn-play").addEventListener("click", () => {
+      menuScreen.classList.add("hidden");
+      gameScreen.classList.remove("hidden");
+      startGame(10);
+    });
+    document.getElementById("btn-menu").addEventListener("click", () => {
+      gameScreen.classList.add("hidden");
+      menuScreen.classList.remove("hidden");
+    });
+    document.getElementById("btn-rules").addEventListener("click", () => {
+      const hint = document.getElementById("install-hint");
+      hint.style.display = hint.style.display === "none" ? "block" : "none";
+    });
+    document.querySelectorAll(".diff").forEach(btn => {
+      btn.addEventListener("click", () => startGame(Number(btn.dataset.tries)));
+    });
+    document.getElementById("btn-guess").addEventListener("click", submitGuess);
+    guessInput.addEventListener("keydown", e => { if (e.key === "Enter") submitGuess(); });
+  </script>
+</body>
+</html>
